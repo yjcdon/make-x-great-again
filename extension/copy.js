@@ -3,13 +3,9 @@
 
     const modules = window.__mxgaBootstrap;
     const { readCopyText, expandCopyLinks, resolveLinkUrl } = modules.directLinks;
-    const postBodySelector = '[data-testid="tweetText"]';
-    const showMoreSelector = '[data-testid="tweet-text-show-more-link"]';
-    const photoImageSelector = '[data-testid="tweetPhoto"] img';
-    const videoSelector = 'video, [data-testid="videoPlayer"], [data-testid="previewInterstitial"]';
-    const previewLinkSelector = '[data-testid="card.wrapper"] a[href]';
-    const maxNoteTexts = 128;
-    const noteTexts = new Map();
+    const { textSelector, photoSelector, articleBodySelector, ownElement, ownElements } = modules.dom;
+    const moreTextSelector = 'button[lang].hover\\:underline';
+    const previewSelector = 'a[target="_blank"]:has(img[src^="https://pbs.twimg.com/card_img/"])';
     const copyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
     const copiedIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -49,9 +45,6 @@
     }
 
     modules.createCopyButton = createCopyButton;
-    modules.photoImageSelector = photoImageSelector;
-    modules.videoSelector = videoSelector;
-    modules.previewLinkSelector = previewLinkSelector;
 
     function escapeText(text) {
         return text.replace(/[\\\x60*_[\]<>~#|]/g, '\\$&')
@@ -71,57 +64,31 @@
         return '!' + markdownLink(escapeText(label), url);
     }
 
-    function ownPostElement(post, selector) {
-        const element = post.querySelector(selector);
-        const quote = element?.parentElement.closest('[role="link"], [data-testid="quoteTweet"]');
-        return quote && quote !== post && post.contains(quote) ? null : element;
+    /** 用正文和媒体判断独立帖子可复制的内容，引用内容由 X 单独渲染。 */
+    modules.hasOrdinaryPostContent = post => !ownElement(post, articleBodySelector)
+        && Boolean(ownElement(post, textSelector + ', ' + photoSelector + ', video, ' + previewSelector));
+
+    function comparable(text) {
+        return text.trim().replace(/\s+/g, ' ').replace(/(?:…|\.\.\.)$/, '');
     }
 
-    function postPhotoSelector(id) {
-        return `a[href*="/status/${id}/photo/"] ${photoImageSelector}`;
-    }
+    /** 仅在当前正文与已加载原文或译文匹配时补齐折叠内容。 */
+    function readPostText(post, data) {
+        const shownTranslation = post.querySelector('.mxga-translated-text:not([hidden])');
+        if (shownTranslation) return shownTranslation.textContent;
+        const body = ownElement(post, textSelector);
+        if (!body) return '';
 
-    function ownPreviewLink(post) {
-        const link = ownPostElement(post, previewLinkSelector);
-        return link && link.origin !== location.origin ? link : null;
-    }
-
-    modules.hasOrdinaryPostContent = (post, id) => !post.querySelector('[data-testid="twitterArticleReadView"]')
-        && Boolean(ownPostElement(post, postBodySelector) || post.querySelector(postPhotoSelector(id))
-            || ownPostElement(post, videoSelector) || ownPreviewLink(post));
-
-    /** 仅在标签页内存保留最近收到的长帖正文，供折叠卡片复制。 */
-    modules.rememberNoteTexts = texts => {
-        for (const [id, text] of texts) {
-            noteTexts.delete(id);
-            noteTexts.set(id, text);
-            if (noteTexts.size > maxNoteTexts) noteTexts.delete(noteTexts.keys().next().value);
+        const visible = readCopyText(body);
+        if (!ownElement(post, moreTextSelector)) return visible;
+        const prefix = comparable(visible);
+        if (!prefix) return visible;
+        for (const [text, urls] of [[data?.translation, data?.translationUrls], [data?.original, data?.urls]]) {
+            if (typeof text !== 'string') continue;
+            const full = expandCopyLinks(text, urls);
+            if (comparable(full).startsWith(prefix) && comparable(full) !== prefix) return full.trim();
         }
-    };
-
-    /** 从 X 已挂载的组件中读取当前正文或播放器的数据。 */
-    function findReactProp(element, name, matches) {
-        const key = Object.keys(element).find(name => name.startsWith('__reactFiber$'));
-        for (let fiber = element[key]; fiber; fiber = fiber.return) {
-            const value = fiber.stateNode?.props?.[name] ?? fiber.memoizedProps?.[name];
-            if (matches(value)) return value;
-        }
-    }
-
-    /** 复制当前显示的语言，折叠时从 X 已加载的数据取该版本全文。 */
-    function readFoldedText(body, id, tweet) {
-        const translated = tweet?.grok_translated_post;
-        const noteLinks = tweet?.note_tweet?.entity_set?.urls;
-        if (body.lang && translated?.destination_language === body.lang) {
-            const translatedLinks = translated.entities?.urls;
-            return expandCopyLinks(translated.translation?.trim(), translatedLinks?.length ? translatedLinks : noteLinks);
-        }
-        if (tweet?.lang && body.lang && tweet.lang !== body.lang) return;
-        const note = tweet?.note_tweet?.text?.trim() || noteTexts.get(id)?.trim();
-        const visibleText = body.innerText.trim();
-        if (tweet || (visibleText && note?.startsWith(visibleText))) {
-            return expandCopyLinks(note, noteLinks);
-        }
+        return visible;
     }
 
     /** 复用 X 已提供的 MP4，优先选约 2.2 Mbps 以内清晰度最高的版本。 */
@@ -135,11 +102,12 @@
         return '<video controls preload="none" src="' + url + '"></video>';
     }
 
-    /** 文章里的每段视频从所在的正文区块读取。 */
+    /** 文章使用 X 原生播放器上的 MP4 地址。 */
     function readArticleVideo(block) {
-        const video = block.querySelector(videoSelector);
-        const source = video && findReactProp(video, 'source', value => value?.variants?.length);
-        return readVideoEmbed(source?.variants);
+        const video = block.matches('video') ? block : block.querySelector('video');
+        const url = [video?.currentSrc, video?.src, video?.querySelector('source[type="video/mp4"]')?.src]
+            .find(value => typeof value === 'string' && value.split('?')[0].endsWith('.mp4'));
+        return readVideoEmbed(url ? [{ content_type: 'video/mp4', url }] : []);
     }
 
     modules.markdown = { escapeText, markdownLink, readPhotoMarkdown, readArticleVideo };
@@ -147,22 +115,15 @@
     modules.createCardCopyButton = (post, readId) => createCopyButton(() => {
         const id = readId();
         if (!id) return;
-        const body = ownPostElement(post, postBodySelector);
-        const folded = body && ownPostElement(post, showMoreSelector);
-        const video = ownPostElement(post, videoSelector);
-        const tweet = (folded || video) && findReactProp(body ?? video, 'tweet', value => value?.id_str === id);
-        let text = '';
-        if (body) text = folded ? readFoldedText(body, id, tweet) : readCopyText(body);
-        if (text === undefined) return;
-
-        const preview = ownPreviewLink(post);
+        const data = modules.readPostData(id);
+        const text = readPostText(post, data);
+        const preview = ownElement(post, previewSelector);
         const destination = preview && resolveLinkUrl(preview);
         const previewUrl = destination && destination.origin !== location.origin && !text.includes(destination.href)
             ? destination.href : '';
-        const photos = new Set(Array.from(post.querySelectorAll(postPhotoSelector(id)), readPhotoMarkdown));
-        const videos = (tweet?.extended_entities?.media ?? [])
-            .filter(media => media.type === 'video')
-            .map(media => readVideoEmbed(media.video_info?.variants));
+        const photos = new Set(ownElements(post, photoSelector).map(readPhotoMarkdown));
+        const videos = data?.videos.map(readVideoEmbed) ?? [];
+        if (!videos.some(Boolean) && ownElement(post, 'video')) videos.push(readArticleVideo(post));
         return [text, previewUrl, ...photos, ...videos].filter(Boolean).join('\n\n');
     });
 })();

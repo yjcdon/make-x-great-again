@@ -2,62 +2,36 @@
     'use strict';
 
     const modules = window.__mxgaBootstrap;
-    const titleSelector = '[data-testid="twitter-article-title"]';
-    const mounts = new WeakMap();
+    const { articleTitleSelector, articleBodySelector, permalinkSelector, ownElement, ownElements, readPostIdentity } = modules.dom;
 
-    function findPost(time) {
-        const key = Object.keys(time).find(name => name.startsWith('__reactFiber$'));
-        for (let fiber = time[key]; fiber; fiber = fiber.return) {
-            const component = fiber.stateNode;
-            if (component?.props?.isFocal && typeof component._renderFocalContent === 'function') return component;
-        }
+    /** 从原帖信息栏读取 X 当前展示的时间和浏览量，沿用原生语言和数字格式。 */
+    function readArticleMetadata(post, id) {
+        const suffix = '/status/' + id;
+        const links = ownElements(post, permalinkSelector).filter(link =>
+            link.origin === location.origin && !link.closest(articleBodySelector));
+        const time = links.find(link => link.pathname.endsWith(suffix));
+        // X 可将浏览量指向分析页，也可在同一信息栏里使用原帖链接。
+        const views = links.find(link => link.pathname.endsWith(suffix + '/analytics'))
+            ?? links.find(link => time && link !== time && link.pathname.endsWith(suffix) && link.parentElement.contains(time));
+        return [time, views].map(link => link?.innerText.trim().replace(/\s+/g, ' ')).filter(Boolean).join(' · ');
     }
 
-    function findMetadata(element) {
-        const props = element?.props;
-        if (!props) return;
-        if (typeof props.renderTimestamp === 'function' && typeof props.renderViewCount === 'function') return element;
-        const children = Array.isArray(props.children) ? props.children : [props.children];
-        for (const child of children) {
-            const metadata = findMetadata(child);
-            if (metadata) return metadata;
+    /** 在文章标题下更新信息行，重访或重新渲染时沿用同一个位置。 */
+    modules.refreshArticleMetadata = post => {
+        const title = ownElement(post, articleTitleSelector);
+        const id = title && readPostIdentity(post)?.id;
+        if (!id) return;
+        const text = readArticleMetadata(post, id);
+        let metadata = title.parentElement.querySelector(':scope > .mxga-article-metadata');
+        if (!text) {
+            metadata?.remove();
+            return;
         }
-    }
-
-    /** 在文章标题下复用原帖的发布时间和查看次数。 */
-    modules.refreshArticleMetadata = article => {
-        const title = article?.querySelector(titleSelector);
-        if (!title || title.nextElementSibling?.matches('.mxga-article-metadata')) return;
-
-        const time = article.nextElementSibling?.querySelector('a > time');
-        if (!time) return;
-        const post = findPost(time);
-        if (!post) return;
-        let mount = mounts.get(post);
-        if (!mount) {
-            mount = document.createElement('div');
-            mount.className = 'mxga-article-metadata mxga-article-stats';
-            mounts.set(post, mount);
-
-            const renderFocalContent = post._renderFocalContent;
-            post._renderFocalContent = function (...args) {
-                const content = renderFocalContent.apply(this, args);
-                if (!mount.isConnected) return content;
-                const metadata = findMetadata(content);
-                if (!metadata || !Array.isArray(content.props.children)) return content;
-
-                // Portal 让上方信息条继续使用原帖的 React 上下文和原生事件。
-                const portal = {
-                    $$typeof: Symbol.for('react.portal'),
-                    key: 'mxga-article-metadata',
-                    children: metadata,
-                    containerInfo: mount,
-                    implementation: null
-                };
-                return { ...content, props: { ...content.props, children: [...content.props.children, portal] } };
-            };
+        if (!metadata) {
+            metadata = document.createElement('div');
+            metadata.className = 'mxga-article-metadata';
         }
-        title.after(mount);
-        post.forceUpdate();
+        if (metadata.textContent !== text) metadata.textContent = text;
+        if (title.nextElementSibling !== metadata) title.after(metadata);
     };
 })();

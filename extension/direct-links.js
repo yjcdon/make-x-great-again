@@ -49,23 +49,16 @@
             }
         }
 
-        /** 用卡片自己的链接字段补全预览图使用的短链。 */
-        function rememberCardLink(card) {
-            const values = card.legacy?.binding_values;
-            if (!Array.isArray(values)) return;
-            const preview = readWebUrl(values.find(binding => binding?.key === 'card_url')?.value?.string_value);
-            if (!preview) return;
-
-            const short = readWebUrl(card.legacy.url) ?? readWebUrl(card.rest_id);
-            if (short?.hostname !== 't.co' || linkDestinations.has(short.pathname)) return;
-            const destination = preview.hostname === 't.co' ? linkDestinations.get(preview.pathname) : preview.href;
-            if (destination) rememberDestination(short.pathname, destination);
-        }
-
-        /** 先登记正文短链，供引用这些短链的预览卡片复用。 */
-        function rememberPostLinks({ links, cards }) {
-            for (const [entries, text] of links) rememberLinkEntities(entries, text);
-            for (const card of cards) rememberCardLink(card);
+        /** 保存 X 给出的正文、译文和预览卡片的完整地址。 */
+        function rememberPostLinks(post) {
+            if (!post) return;
+            rememberLinkEntities(post.urls, post.original);
+            rememberLinkEntities(post.translationUrls, post.translation);
+            const short = readWebUrl(post.card?.short);
+            const target = readWebUrl(post.card?.destination);
+            if (short?.hostname === 't.co' && target && target.hostname !== 't.co') {
+                rememberDestination(short.pathname, target.href);
+            }
         }
 
         /** 从渲染该链接的 X 组件中读取同一短链对应的完整网址。 */
@@ -144,7 +137,7 @@
                 target.append(node.data);
                 return;
             }
-            if (!(node instanceof HTMLElement)) return;
+            if (!(node instanceof HTMLElement) || node.localName === 'button') return;
             const { display, visibility, whiteSpace, textTransform } = getComputedStyle(node);
             if (display === 'none' || visibility === 'hidden') return;
 
@@ -168,7 +161,7 @@
                 const text = copyLinkText(link);
                 if (text !== undefined) replacements.set(link, text);
             }
-            if (!replacements.size) return expandCopyLinks(body.innerText.trim());
+            if (!replacements.size && !body.querySelector('button')) return expandCopyLinks(body.innerText.trim());
 
             const surface = document.createElement('div');
             surface.style.cssText = 'position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none';

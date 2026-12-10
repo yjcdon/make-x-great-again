@@ -2,79 +2,88 @@
     'use strict';
 
     const modules = window.__mxgaBootstrap;
-    const tweetTextSelector = '[data-testid="tweetText"][lang]';
+    const { textSelector, ownElement, readPostIdentity } = modules.dom;
+    const nativeToggleSelector = ':is(div, span):has(> span > svg[data-icon="icon-logo-grok"]):has(> button)';
+    const controls = new WeakMap();
 
-    function findTextComponent(text) {
-        const key = Object.keys(text).find(name => name.startsWith('__reactFiber$'));
-        for (let fiber = text[key]; fiber; fiber = fiber.return) {
-            const component = fiber.stateNode;
-            if (typeof component?._shouldDisableTranslation === 'function') return component;
-        }
+    function languageCode(language) {
+        return language?.toLowerCase().split(/[-_]/)[0];
     }
 
-    modules.createNativeTranslation = ({ canTranslate, tweetSelector }) => {
-        const components = new WeakMap();
-        const checked = new WeakMap();
-        const patchedPosts = new WeakSet();
+    function setTranslated(state, translated) {
+        state.body.toggleAttribute('data-mxga-original-hidden', translated);
+        state.text.hidden = !translated;
+        state.button.textContent = translated ? '显示原文' : '显示翻译';
+        state.button.setAttribute('aria-expanded', String(translated));
+    }
 
-        /** 为列表和回复放开主帖限制，沿用 X 的语言和翻译资格判断。 */
-        function enableTranslation(component, state) {
-            const gate = component._shouldDisableTranslation;
-            const source = Function.prototype.toString.call(gate);
-            if (!source.includes('isFocal') || !source.includes('_getMemoizedDisableTranslation')) return;
+    /** 插入帖子内的翻译开关，保留原文和其原生链接节点。 */
+    function addControl(post, id, body, language) {
+        const row = document.createElement('div');
+        row.className = 'mxga-translation';
+        const button = document.createElement('button');
+        button.className = 'mxga-translate';
+        button.type = 'button';
+        button.textContent = '显示翻译';
+        button.setAttribute('aria-expanded', 'false');
+        const text = document.createElement('div');
+        text.className = 'mxga-translated-text';
+        text.lang = language;
+        text.dir = 'auto';
+        text.hidden = true;
+        row.append(button, text);
+        body.before(row);
 
-            function listGate() {
-                const props = component.props;
-                if (props.isFocal || props.disableTranslation || props.isTranslatable !== true || !canTranslate(state.post)) {
-                    return gate.call(component);
-                }
-
-                // 只让翻译判断看到 isFocal，整张卡片的渲染仍使用原属性。
-                component.props = { ...props, isFocal: true };
-                try {
-                    return gate.call(component);
-                } finally {
-                    component.props = props;
-                }
+        const state = { id, body, row, text, button };
+        controls.set(post, state);
+        button.addEventListener('click', async event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.isTrusted || button.disabled) return;
+            if (text.textContent) {
+                setTranslated(state, text.hidden);
+                return;
             }
 
-            if (!gate.call(component) || listGate()) return;
-            component._shouldDisableTranslation = listGate;
-            state.enabled = true;
-            patchedPosts.add(state.post);
-            component.forceUpdate();
-        }
-
-        /** 仅检查受影响卡片中的正文，沿用 X 已挂载的正文组件。 */
-        function refresh(post) {
-            const eligible = canTranslate(post);
-            if (!eligible && !patchedPosts.has(post)) return;
-            for (const text of post.querySelectorAll(tweetTextSelector)) {
-                if (text.closest(tweetSelector) !== post) continue;
-                let component = components.get(text);
-                if (!component) {
-                    if (!eligible) continue;
-                    component = findTextComponent(text);
-                    if (!component) continue;
-                    components.set(text, component);
-                }
-                const props = component.props;
-                const state = checked.get(component);
-                if (state?.enabled) {
-                    if (state.post !== post || state.eligible !== eligible) {
-                        state.post = post;
-                        state.eligible = eligible;
-                        patchedPosts.add(post);
-                        component.forceUpdate();
-                    }
-                } else if (eligible && state?.props !== props) {
-                    const next = { props, post, eligible };
-                    checked.set(component, next);
-                    if (props?.isTranslatable === true && !props.disableTranslation) enableTranslation(component, next);
-                }
+            const data = modules.readPostData(id);
+            button.disabled = true;
+            button.textContent = '翻译中';
+            try {
+                const cached = data?.translatedLanguage === language && data.translation;
+                const value = cached ? modules.directLinks.expandCopyLinks(cached, data.translationUrls)
+                    : await modules.translatePost(id, language);
+                if (!row.isConnected || readPostIdentity(post)?.id !== id) return;
+                text.textContent = value;
+                setTranslated(state, true);
+            } catch {
+                button.textContent = '重试翻译';
+            } finally {
+                button.disabled = false;
             }
-        }
+        });
+    }
 
-        return { refresh };
-    };
+    function remove(post) {
+        const state = controls.get(post);
+        if (!state) return;
+        state.body.removeAttribute('data-mxga-original-hidden');
+        state.row.remove();
+        controls.delete(post);
+    }
+
+    /** 新版已有原生翻译时沿用 X 的入口，其余可翻译的列表帖和回复补一个开关。 */
+    modules.createNativeTranslation = ({ canTranslate }) => ({
+        refresh(post, id, data, context) {
+            const body = ownElement(post, textSelector);
+            const language = context?.language ?? document.documentElement.lang;
+            const source = languageCode(data?.language);
+            const eligible = id && body && context?.viewerScreenName && canTranslate(post)
+                && source && source !== 'und' && source !== 'zxx' && source !== languageCode(language)
+                && data.translatable !== false && !ownElement(post, nativeToggleSelector);
+            const previous = controls.get(post);
+            if (previous && (!eligible || previous.body !== body || previous.id !== id || !previous.row.isConnected)) remove(post);
+            if (eligible && !controls.has(post)) addControl(post, id, body, language);
+        },
+        remove
+    });
 })();

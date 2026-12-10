@@ -2,129 +2,163 @@
     'use strict';
 
     const modules = window.__mxgaBootstrap = {};
+    const apiOrigin = 'https://api.x.com';
+    const friendshipPath = /^\/1\.1\/friendships\/(?:create|destroy)\.json$/;
+    let router;
+    let sessionHeaders;
 
-    const postDataPath = /^\/i\/api\/graphql\/[^/]+\/(?:Home(?:Latest)?Timeline|SearchTimeline|TweetDetail|TweetResultByRestId|ConversationTimelineV2|NotificationsTimeline|Bookmarks|Likes|ListLatestTweetsTimeline|CommunitiesExploreTimeline|CommunityTweetsTimeline|UserTweets(?:AndReplies)?|UserArticlesTweets|UserMedia|User(?:Originals|Replies|Reposts|Video)Timeline)$/;
-    const relationshipPath = /^\/i\/api\/1\.1\/friendships\/(?:create|destroy)\.json$/;
-
-    /** 从帖子响应一次提取作者、链接、回复关系和长帖正文。 */
-    function readPostData(data) {
-        const profile = data?.user?.result;
-        const conversation = data?.threaded_conversation_with_injections_v2 ?? data?.threaded_conversation_with_injections;
-        const root = data?.home ?? data?.search_by_raw_query?.search_timeline?.timeline
-            ?? conversation
-            ?? data?.viewer_v2?.user_results?.result?.notification_timeline?.timeline
-            ?? data?.bookmark_timeline_v2?.timeline
-            ?? data?.list?.tweets_timeline?.timeline
-            ?? data?.viewer?.explore_communities_timeline?.timeline
-            ?? data?.communityResults?.result?.ranked_community_timeline?.timeline
-            ?? profile?.timeline_v2?.timeline ?? profile?.timeline?.timeline ?? data?.tweetResult?.result;
-        if (!root) return;
-
-        const authors = new Set();
-        const links = new Map();
-        const cards = [];
-        const replyParents = new Map();
-        const noteTexts = new Map();
-        const nodes = [root];
-        while (nodes.length) {
-            const node = nodes.pop();
-            if (!node || typeof node !== 'object') continue;
-            if (node.user_results?.result) authors.add(node.user_results.result);
-            const noteText = node.note_tweet?.note_tweet_results?.result?.text;
-            if (typeof noteText === 'string' && typeof node.rest_id === 'string') noteTexts.set(node.rest_id, noteText);
-            const parentId = conversation && node.legacy?.in_reply_to_status_id_str;
-            if (typeof parentId === 'string' && typeof node.rest_id === 'string') replyParents.set(node.rest_id, parentId);
-            if (node.card?.legacy) cards.push(node.card);
-            if (node.urls?.length && !links.has(node.urls)) links.set(node.urls, undefined);
-            if (node.entities?.urls?.length) links.set(node.entities.urls, node.full_text);
-            if (node.entity_set?.urls?.length) links.set(node.entity_set.urls, node.text);
-            for (const value of Object.values(node)) {
-                if (value && typeof value === 'object') nodes.push(value);
-            }
-        }
-        return { authors, links, cards, replyParents, noteTexts };
+    function reactFiber(element) {
+        const key = Object.keys(element).find(name => /^__react(?:Fiber|Container)\$/.test(name));
+        return element[key];
     }
 
-    /** 观察 X 已发出的请求，共用同一份解析后的响应，并保留原始请求行为。 */
-    modules.observeXData = ({ onPosts, onRelationship }) => {
-        let relationshipRequest = 0;
-
-        function receive(data, request) {
-            if (request.number) {
-                onRelationship(data, request);
-                return;
-            }
-            const posts = readPostData(data?.data);
-            if (posts) onPosts(posts);
-        }
-
-        // 只读取 X 已经发起的帖子和关注请求。
-        function observedRequest(url, method) {
-            try {
-                const target = new URL(url, location.href);
-                const { pathname } = target;
-                if (target.origin !== location.origin) return;
-                if (postDataPath.test(pathname)) return { number: 0 };
-                if (method.toUpperCase() === 'POST' && relationshipPath.test(pathname)) {
-                    return { following: pathname.endsWith('/create.json'), userId: target.searchParams.get('user_id') };
-                }
-            } catch {
-                // 由 X 的原生请求处理无效 URL。
+    /** 查找新版网页的路由上下文，读取当前账号和已加载的 Relay 数据。 */
+    modules.readXContext = root => {
+        if (!router) {
+            let fiber = reactFiber(root) ?? reactFiber(document);
+            while (fiber?.return) fiber = fiber.return;
+            const pending = [fiber?.stateNode?.current];
+            while (pending.length) {
+                const node = pending.pop();
+                if (!node) continue;
+                const props = node.memoizedProps;
+                router = [props?.router, props?.value].find(candidate => typeof candidate?.navigate === 'function'
+                    && typeof candidate.options?.context?.relayEnvironment?.getStore === 'function');
+                if (router) break;
+                pending.push(node.sibling, node.child);
             }
         }
+        return router?.options?.context;
+    };
 
-        function startObserving(request, body) {
-            if (request.number === 0) return request;
-            const params = typeof body === 'string' ? new URLSearchParams(body) : body;
-            const userId = params instanceof URLSearchParams ? params.get('user_id') : null;
-            return { ...request, userId: userId ?? request.userId, number: ++relationshipRequest };
-        }
+    function source() {
+        return router?.options.context.relayEnvironment.getStore().getSource();
+    }
 
+    function linked(field) {
+        return field?.__ref ? source()?.get(field.__ref) : field;
+    }
+
+    function linkedList(field) {
+        return field?.__refs?.map(id => source()?.get(id)).filter(Boolean) ?? (Array.isArray(field) ? field : []);
+    }
+
+    /** 只读取当前卡片对应的帖子，避免遍历整个时间线数据。 */
+    function readTweet(id) {
+        const tweet = source()?.get(btoa('Tweet:' + id));
+        return tweet?.__typename === 'Tweet' && tweet.rest_id === id ? tweet : undefined;
+    }
+
+    function readAuthor(tweet) {
+        const user = linked(linked(linked(tweet?.core)?.user_results)?.result);
+        if (user?.__typename !== 'User') return;
+        return {
+            handle: linked(user.core)?.screen_name,
+            following: user.is_following ?? linked(user.relationship_perspectives)?.following,
+            requested: user.follow_request_sent,
+            counts: linked(user.relationship_counts)
+        };
+    }
+
+    function readTranslation(tweet) {
+        const availability = linked(tweet?.grok_translated_post_with_availability);
+        return availability?.is_available === true ? linked(availability.data) : undefined;
+    }
+
+    /** 把 Relay 的引用还原为复制和翻译需要的帖子字段。 */
+    modules.readPostData = id => {
+        const tweet = readTweet(id);
+        if (!tweet) return;
+        const legacy = linked(tweet.legacy);
+        const details = linked(tweet.details);
+        const translation = readTranslation(tweet);
+        const note = linked(linked(linked(tweet.note_tweet)?.note_tweet_results)?.result);
+        const card = linked(tweet.card);
+        const cardData = linked(card?.legacy);
+        const cardUrl = linked(linkedList(cardData?.binding_values).find(binding => binding.key === 'card_url')?.value);
+        const displayRange = details?.display_text_range;
+        const text = details?.full_text;
+        const original = typeof text === 'string' && Array.isArray(displayRange)
+            ? Array.from(text).slice(...displayRange).join('') : text;
+        return {
+            author: readAuthor(tweet),
+            parentId: linked(tweet.reply_to_results)?.rest_id,
+            original: note?.text ?? original,
+            urls: [
+                ...linkedList(linked(note?.entity_set)?.urls),
+                ...linkedList(tweet.url_entities),
+                ...linkedList(linked(legacy?.entities)?.urls)
+            ],
+            language: legacy?.lang,
+            translatable: tweet.is_translatable,
+            translation: translation?.translation,
+            translationUrls: linkedList(linked(translation?.entities)?.urls),
+            translatedLanguage: translation?.destination_language,
+            videos: linkedList(tweet.media_entities2).filter(item => item.type === 'video')
+                .map(item => linkedList(linked(item.video_info)?.variants)),
+            card: { short: cardData?.url ?? card?.rest_id, destination: cardUrl?.string_value }
+        };
+    };
+
+    /** 关注操作由 X 提交。响应完成后重新读取 Relay 中的关注状态。 */
+    modules.observeXRequests = onRelationship => {
         const nativeFetch = window.fetch;
         window.fetch = function (input, options) {
-            const pending = Reflect.apply(nativeFetch, this, arguments);
-            const url = input instanceof Request ? input.url : input;
-            if (typeof url === 'string' || url instanceof URL) {
-                const observed = observedRequest(url, options?.method ?? (input instanceof Request ? input.method : 'GET'));
-                if (!observed) return pending;
-                const request = startObserving(observed, options?.body);
-                void pending.then(async (response) => {
-                    if (!response.ok) return;
-                    receive(response.status === 204 ? {} : await response.clone().json(), request);
-                }).catch(() => { /* X 仍处理原始请求结果。 */ });
+            const result = Reflect.apply(nativeFetch, this, arguments);
+            const request = input instanceof Request ? input : undefined;
+            const url = request?.url ?? input;
+            if (typeof url !== 'string' && !(url instanceof URL)) return result;
+            let target;
+            try {
+                target = new URL(url, location.href);
+            } catch {
+                return result;
             }
-            return pending;
-        };
+            if (target.origin !== apiOrigin) return result;
 
-        const xhrRequests = new WeakMap();
-        const nativeOpen = XMLHttpRequest.prototype.open;
-        const nativeSend = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.open = function (method, url) {
-            const result = Reflect.apply(nativeOpen, this, arguments);
-            const observed = typeof url === 'string' || url instanceof URL ? observedRequest(url, method) : undefined;
-            if (observed) {
-                xhrRequests.set(this, observed);
-            } else {
-                xhrRequests.delete(this);
+            if (target.pathname.startsWith('/graphql/')) {
+                const headers = new Headers(options?.headers ?? request?.headers);
+                const authorization = headers.get('authorization');
+                const csrf = headers.get('x-csrf-token');
+                if (authorization && csrf) {
+                    sessionHeaders = {
+                        authorization,
+                        'x-csrf-token': csrf,
+                        'x-twitter-auth-type': headers.get('x-twitter-auth-type') ?? 'OAuth2Session',
+                        'x-twitter-active-user': headers.get('x-twitter-active-user') ?? 'yes'
+                    };
+                }
+            }
+            if (friendshipPath.test(target.pathname) && (options?.method ?? request?.method)?.toUpperCase() === 'POST') {
+                void result.then(() => onRelationship(), () => onRelationship());
             }
             return result;
         };
-        XMLHttpRequest.prototype.send = function (body) {
-            const observed = xhrRequests.get(this);
-            if (observed) {
-                const request = startObserving(observed, body);
-                this.addEventListener('loadend', () => {
-                    if (this.status < 200 || this.status >= 300) return;
-                    try {
-                        const data = this.status === 204 ? {}
-                            : this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
-                        receive(data, request);
-                    } catch (error) {
-                        console.warn('MXGA 无法读取 X 的响应', error);
-                    }
-                }, { once: true });
-            }
-            return Reflect.apply(nativeSend, this, arguments);
-        };
+    };
+
+    /** 用户点击后向 X 请求帖子的 Grok 译文，合并 X 返回的文本分段。 */
+    modules.translatePost = async (id, language) => {
+        if (!sessionHeaders) throw new Error('X session unavailable');
+        const response = await fetch(apiOrigin + '/2/grok/translation.json', {
+            method: 'POST',
+            credentials: 'include',
+            redirect: 'error',
+            signal: AbortSignal.timeout(25_000),
+            headers: { ...sessionHeaders, 'content-type': 'application/json', 'x-twitter-client-language': language },
+            body: JSON.stringify({ content_type: 'POST', id, dst_lang: language })
+        });
+        if (!response.ok) throw new Error('X translation request failed');
+        let text = '';
+        const urls = [];
+        for (const line of (await response.text()).split('\n')) {
+            if (!line.trim()) continue;
+            const { result, error } = JSON.parse(line);
+            if (error) throw new Error('X translation failed');
+            if (result?.content_type !== 'POST') continue;
+            if (typeof result.text === 'string') text += result.text;
+            if (Array.isArray(result.entities?.urls)) urls.push(...result.entities.urls);
+        }
+        if (!text.trim()) throw new Error('X returned an empty translation');
+        return modules.directLinks.expandCopyLinks(text, urls);
     };
 })();

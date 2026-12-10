@@ -20,13 +20,6 @@
     margin: 2px 0 3px;
 }
 
-[data-testid="User-Name"][data-mxga-inline-author] {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 4px;
-}
-
 .mxga-author-actions {
     min-width: 0;
     gap: 8px;
@@ -108,4 +101,28 @@
 /* 只在查找原生操作时隐藏下拉内容。 */
 .mxga-shortcut-menu {
     visibility: hidden;
+}
+
+.mxga-translate {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--x-fg-brand, #1d9bf0);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.mxga-translate:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.mxga-translated-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+[data-mxga-original-hidden],
+.mxga-translated-text[hidden] {
+    display: none;
 }
