@@ -6,7 +6,7 @@ Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它�
 
 ## 安装
 
-[0.7.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.1) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
+[0.7.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.2) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
 
 需要 Chrome 111 或更高版本。在 [Chrome 应用商店](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) 点击「添加至 Chrome」，再登录 X 并刷新已打开的页面。
 
@@ -42,7 +42,7 @@ X 已提供完整网址时，可以直接打开正文、个人简介、相关用
 
 ## 作者信息和关注
 
-在主页、搜索、个人资料、书签和帖子详情等页面，作者名下显示正在关注和关注者人数，可以直接关注或取关。自己的普通帖在 Grok 旁显示复制图标。
+在主页、搜索、个人资料、书签和帖子详情等页面，作者名下显示正在关注和关注者人数，可以直接关注或取关。单独打开回复时，讨论串上游帖子也可使用作者快捷操作。自己的普通帖在 Grok 旁显示复制图标。
 
 ![作者信息和关注功能图，展示关注、取关按钮和两种关注人数](docs/screenshots/04-author-actions.jpg)
 
