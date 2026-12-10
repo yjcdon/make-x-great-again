@@ -65,6 +65,13 @@
         return tweet?.__typename === 'Tweet' && tweet.rest_id === id ? tweet : undefined;
     }
 
+    function readParentId(tweet) {
+        return linked(tweet?.reply_to_results)?.rest_id;
+    }
+
+    /** 沿 X 已加载的回复关系查找父帖，跳过正文和媒体数据。 */
+    modules.readPostParentId = id => readParentId(readTweet(id));
+
     function readAuthor(tweet) {
         const user = linked(linked(linked(tweet?.core)?.user_results)?.result);
         if (user?.__typename !== 'User') return;
@@ -98,7 +105,7 @@
             ? Array.from(text).slice(...displayRange).join('') : text;
         return {
             author: readAuthor(tweet),
-            parentId: linked(tweet.reply_to_results)?.rest_id,
+            parentId: readParentId(tweet),
             staleEdit: tweet.is_stale_edit === true,
             original: note?.text ?? original,
             urls: [

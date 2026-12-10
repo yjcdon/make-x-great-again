@@ -43,28 +43,26 @@
             return current?.id === post.id && current.handle === post.handle && current.more === post.more;
         }
 
-        function isReply(article, id) {
-            const { main, discussionId, replies } = context;
-            if (!discussionId || !id || id === discussionId || article === main) return false;
-            if (main?.isConnected) {
-                return Boolean(main.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING);
-            }
-            if (replies.has(id)) return true;
-
-            // 滚动使主帖卸载后，用 X 已加载的回复关系判断卡片归属。
-            const visited = new Set([id]);
-            for (let parent = modules.readPostData(id)?.parentId; parent && !visited.has(parent);
-                parent = modules.readPostData(parent)?.parentId) {
-                if (parent === discussionId || replies.has(parent)) return true;
-                visited.add(parent);
+        function hasAncestor(id, ancestorId) {
+            const seen = new Set([id]);
+            for (let parent = modules.readPostParentId(id); parent && !seen.has(parent);
+                parent = modules.readPostParentId(parent)) {
+                if (parent === ancestorId) return true;
+                seen.add(parent);
             }
             return false;
         }
 
-        /** 渲染和点击共用同一套页面、作者和主帖判断。 */
-        function availablePost(page, article, post, reply) {
-            if (!post?.more || !page?.viewer || post.handle === page.viewer) return false;
-            return page.timeline || article === page.main || (reply ?? isReply(article, post.id));
+        /** 讨论串包括当前打开的帖子、沿途的上游帖及其下游回复。 */
+        function isDiscussionPost(discussionId, id) {
+            return Boolean(discussionId && id && (discussionId === id
+                || hasAncestor(discussionId, id) || hasAncestor(id, discussionId)));
+        }
+
+        /** 渲染和点击共用页面范围和作者判断。 */
+        function availablePost(page, post, inDiscussion) {
+            return Boolean(post?.more && page?.viewer && post.handle !== page.viewer
+                && (page.timeline || (inDiscussion ?? isDiscussionPost(page.discussionId, post.id))));
         }
 
         async function activate(article, post, action, button, event) {
@@ -73,12 +71,12 @@
             if (!event.isTrusted || button.getAttribute('aria-disabled') === 'true') return;
 
             const page = context;
-            if (!availablePost(page, article, post) || (action === 'feedback' && !readFeedbackLabel(post))) return;
+            if (!availablePost(page, post) || (action === 'feedback' && !readFeedbackLabel(post))) return;
             const tab = page.home ? selectedHomeTab() : null;
             const canAct = () => location.pathname === page.path && (!page.home || selectedHomeTab() === tab)
                 && (page.searchQuery === undefined || readXPageLocation().search === page.searchQuery)
                 && button.isConnected && readViewerHandle(page.root) === page.viewer && ownsPost(article, post)
-                && availablePost(context, article, post);
+                && availablePost(context, post);
             button.setAttribute('aria-disabled', 'true');
             try {
                 const result = await invokeNativeMenu(post, canAct, action);
@@ -192,17 +190,13 @@
             const discussionId = discussionPath.exec(path)?.[1];
             context = {
                 root, path, search, viewer: readViewerHandle(root), home, timeline, searchQuery, discussionId,
-                main: undefined, replies: new Set(), replyCards: new WeakSet(), waiting: new Set()
+                translatableCards: new WeakSet()
             };
             return true;
         }
 
         function removePost(article) {
-            if (context?.main === article) {
-                context.main = undefined;
-                }
-            context?.waiting.delete(article);
-            context?.replyCards.delete(article);
+            context?.translatableCards.delete(article);
             removeActionRow(article);
         }
 
@@ -214,43 +208,24 @@
             cards.delete(article);
         }
 
-        function retryWaitingReplies() {
-            for (const article of context.waiting) schedulePost(article);
-            context.waiting.clear();
-        }
-
-        /** 更新单张卡片，主帖和作者关系可在卡片挂载后补齐。 */
+        /** 更新当前卡片，详情页按回复关系保留讨论串中的作者和翻译操作。 */
         function refreshPost(article, data) {
             const { discussionId } = context;
             const identity = readPostIdentity(article);
-            if (discussionId && (!context.main?.isConnected || context.main === article)) {
-                if (identity?.id === discussionId) {
-                    if (context.main !== article) {
-                        context.main = article;
-                        retryWaitingReplies();
-                    }
-                } else if (context.main === article) {
-                    context.main = undefined;
-                }
-            }
-
-            const reply = isReply(article, identity?.id);
-            if (reply) {
-                context.replyCards.add(article);
-                if (identity) context.replies.add(identity.id);
+            const main = Boolean(discussionId && identity?.id === discussionId);
+            const inDiscussion = isDiscussionPost(discussionId, identity?.id);
+            if (inDiscussion && (!main || data?.parentId)) {
+                context.translatableCards.add(article);
             } else {
-                context.replyCards.delete(article);
+                context.translatableCards.delete(article);
             }
-            if (discussionId && !reply && !context.main?.isConnected) context.waiting.add(article);
-            else context.waiting.delete(article);
 
             const post = identity ? readPost(article, identity) : null;
-            const showAuthor = availablePost(context, article, post, reply);
+            const showAuthor = availablePost(context, post, inDiscussion);
             const ownPost = Boolean(post && post.handle === context.viewer);
             const feedbackLabel = showAuthor && !data?.staleEdit ? readFeedbackLabel(post) : undefined;
-            const main = article === context.main;
             const articleView = main ? ownElement(article, modules.dom.articleBodySelector) : undefined;
-            const showCopy = Boolean(post && (articleView || modules.hasOrdinaryPostContent(article)));
+            const showCopy = Boolean(post && (articleView || modules.hasOrdinaryPostContent(article, data)));
             const show = showAuthor || showCopy;
             let entry = cards.get(article);
             if (entry && (!show || entry.id !== post.id || entry.handle !== post.handle
@@ -279,8 +254,8 @@
 
         return {
             updatePage, refreshPost, removePost,
-            canTranslate: (article, parentId) => context?.root.contains(article) && (!context.discussionId
-                || context.replyCards.has(article) || (article === context.main && Boolean(parentId))),
+            canTranslate: article => context?.root.contains(article) && (!context.discussionId
+                || context.translatableCards.has(article)),
             isCurrentPage: () => {
                 const { pathname, search } = readXPageLocation();
                 return context?.path === pathname && context.search === search;

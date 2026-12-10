@@ -4,6 +4,8 @@
     const modules = window.__mxgaBootstrap;
     const { textSelector, ownElement, readPostIdentity } = modules.dom;
     const nativeToggleSelector = ':is(div, span):has(> span > svg[data-icon="icon-logo-grok"]):has(> button)';
+    const chineseCharacters = /[这们没个为对过让给仅还从该觉你您咱吗嗎哪啥嘛呢吧啊呀]/u;
+    const chineseSentenceEnding = /也\p{Script=Han}{1,6}了[\p{Punctuation}\s]*$/u;
     const controls = new WeakMap();
 
     function languageCode(language) {
@@ -15,14 +17,14 @@
     /** 过滤链接、提及和标签后，用正文识别被 X 标成其他语言的中文。 */
     function looksChinese(text, source) {
         if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)) return false;
-        if (source === 'ja' && !/[这们没个为对过让给仅还从该觉]/u.test(text)) return false;
+        if (source === 'ja' && !chineseCharacters.test(text) && !chineseSentenceEnding.test(text)) return false;
         const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
         return han >= 3 && han * 2 > (text.match(/\p{Letter}/gu)?.length ?? 0);
     }
 
     /** 沿用原生入口，给页面未提供翻译的外语列表帖和回复补一个入口。 */
     function canAddControl(post, body, data, language, canTranslate) {
-        if (!body || !canTranslate(post, data?.parentId) || ownElement(post, nativeToggleSelector)) return false;
+        if (!body || !canTranslate(post) || ownElement(post, nativeToggleSelector)) return false;
         const source = languageCode(body.lang) ?? languageCode(data?.language);
         const target = languageCode(language);
         if (!source || !target || source === target) return false;

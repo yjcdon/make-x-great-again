@@ -2,7 +2,7 @@
     'use strict';
 
     const modules = window.__mxgaBootstrap;
-    const menuSelector = '[role="menu"][data-slot="xds-menu-content"]';
+    const menuSelector = '[role="menu"][data-slot="xds-menu-content"][data-open]';
     const confirmationSelector = '[role="dialog"][data-slot="xds-modal-surface"]:has(.bg-btn-destructive)';
     const menuLabels = {
         follow: /^(?:关注|關注|跟隨|Follow)\s+@([\w]+)$/i,

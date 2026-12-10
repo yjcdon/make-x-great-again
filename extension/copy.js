@@ -64,9 +64,14 @@
         return '!' + markdownLink(escapeText(label), url);
     }
 
-    /** 用正文和媒体判断独立帖子可复制的内容，引用内容由 X 单独渲染。 */
-    modules.hasOrdinaryPostContent = post => !ownElement(post, articleBodySelector)
-        && Boolean(ownElement(post, textSelector + ', ' + photoSelector + ', video, ' + previewSelector));
+    function isMp4Variant(variant) {
+        return variant.content_type === 'video/mp4' && variant.url?.startsWith('https://video.twimg.com/');
+    }
+
+    /** 视频播放器尚未挂载时，可以复制 X 已加载的 MP4 地址。 */
+    modules.hasOrdinaryPostContent = (post, data) => !ownElement(post, articleBodySelector)
+        && Boolean(ownElement(post, textSelector + ', ' + photoSelector + ', video, ' + previewSelector)
+            || data?.videos?.some(variants => variants.some(isMp4Variant)));
 
     function comparable(text) {
         return text.trim().replace(/\s+/g, ' ').replace(/(?:…|\.\.\.)$/, '');
@@ -93,8 +98,7 @@
 
     /** 复用 X 已提供的 MP4，优先选约 2.2 Mbps 以内清晰度最高的版本。 */
     function readVideoEmbed(variants) {
-        const mp4 = variants?.filter(variant => variant.content_type === 'video/mp4'
-            && variant.url?.startsWith('https://video.twimg.com/'))
+        const mp4 = variants?.filter(isMp4Variant)
             .sort((a, b) => b.bitrate - a.bitrate);
         const variant = mp4?.find(item => item.bitrate <= 2_200_000) ?? mp4?.at(-1);
         if (!variant) return '';
