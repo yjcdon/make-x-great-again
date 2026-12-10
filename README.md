@@ -6,7 +6,7 @@ Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它�
 
 ## 安装
 
-[0.7.0](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.0) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
+[0.7.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.1) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
 
 需要 Chrome 111 或更高版本。在 [Chrome 应用商店](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) 点击「添加至 Chrome」，再登录 X 并刷新已打开的页面。
 
@@ -21,7 +21,7 @@ Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它�
 
 ## Grok 翻译
 
-在时间线、搜索结果等帖子列表，以及帖子和文章的评论区，优先使用 X 提供的翻译入口。对于符合语言条件的其他帖子，点击「显示翻译」可请求 X 的 Grok 译文，在原位置查看并切回原文。详情页主帖使用 X 自带的入口。
+在时间线、搜索结果等帖子列表，以及帖子和文章的评论区，优先使用 X 提供的翻译入口。符合语言条件的帖子和回复可以在原位置请求 Grok 译文并切回原文，单独打开一条外语回复也可以使用。界面语言为中文时，扩展补充的翻译入口只用于外语正文。
 
 ![Grok 翻译功能图，上方是首页时间线的「显示翻译」，下方是文章评论区的中文译文](docs/screenshots/01-grok-translation.jpg)
 
@@ -48,6 +48,6 @@ X 已提供完整网址时，可以直接打开正文、个人简介、相关用
 
 ## 屏蔽与帖子反馈
 
-点击快捷按钮可打开 X 原生屏蔽确认。打开过帖子的三点菜单后，扩展会在帖子旁显示 X 提供的「不感兴趣」等反馈快捷入口。
+点击快捷按钮可打开 X 原生屏蔽确认。X 为帖子提供「不感兴趣」等反馈选项时，快捷按钮随帖子显示，点击后执行同帖的原生操作。
 
 ![屏蔽与反馈功能图，展示帖子快捷图标和 X 的不感兴趣、屏蔽选项](docs/screenshots/05-post-feedback.jpg)
