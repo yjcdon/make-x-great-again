@@ -7,15 +7,31 @@
     let router;
     let sessionHeaders;
 
-    function reactFiber(element) {
+    modules.reactFiber = element => {
         const key = Object.keys(element).find(name => /^__react(?:Fiber|Container)\$/.test(name));
         return element[key];
-    }
+    };
+
+    /** X 弹窗会遮罩地址栏，帖子仍属于原来的背景页面。 */
+    modules.readXPageLocation = () => {
+        let { pathname, search } = location;
+        const background = history.state?.__tempLocation;
+        if (typeof background?.pathname === 'string' && typeof background.searchStr === 'string') {
+            const params = background.searchStr.slice(1).split('&');
+            const pageParams = params.filter(param => !/^(?:%40|@)modal=/.test(param));
+            if (pageParams.length !== params.length) {
+                pathname = background.pathname;
+                search = pageParams.length ? '?' + pageParams.join('&') : '';
+            }
+        }
+        // X 创建弹窗时会将搜索词里的空格重新编码为 +。
+        return { pathname, search: search.replaceAll('+', '%20') };
+    };
 
     /** 查找新版网页的路由上下文，读取当前账号和已加载的 Relay 数据。 */
     modules.readXContext = root => {
         if (!router) {
-            let fiber = reactFiber(root) ?? reactFiber(document);
+            let fiber = modules.reactFiber(root) ?? modules.reactFiber(document);
             while (fiber?.return) fiber = fiber.return;
             const pending = [fiber?.stateNode?.current];
             while (pending.length) {
@@ -83,6 +99,7 @@
         return {
             author: readAuthor(tweet),
             parentId: linked(tweet.reply_to_results)?.rest_id,
+            staleEdit: tweet.is_stale_edit === true,
             original: note?.text ?? original,
             urls: [
                 ...linkedList(linked(note?.entity_set)?.urls),

@@ -20,8 +20,7 @@
         const blockIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m5.6 5.6 12.8 12.8" stroke="currentColor" stroke-width="2"/></svg>';
         const cards = new WeakMap();
         let context;
-        const { invokeNativeMenu, readFeedbackLabel } = modules;
-        modules.observeNativeFeedback(schedulePost);
+        const { invokeNativeMenu, readFeedbackLabel, readXPageLocation } = modules;
 
         function readViewerHandle(root) {
             return modules.readXContext(root)?.viewerScreenName?.toLowerCase();
@@ -77,7 +76,7 @@
             if (!availablePost(page, article, post) || (action === 'feedback' && !readFeedbackLabel(post))) return;
             const tab = page.home ? selectedHomeTab() : null;
             const canAct = () => location.pathname === page.path && (!page.home || selectedHomeTab() === tab)
-                && (page.searchQuery === undefined || location.search === page.searchQuery)
+                && (page.searchQuery === undefined || readXPageLocation().search === page.searchQuery)
                 && button.isConnected && readViewerHandle(page.root) === page.viewer && ownsPost(article, post)
                 && availablePost(context, article, post);
             button.setAttribute('aria-disabled', 'true');
@@ -179,8 +178,7 @@
 
         /** 初始化页面范围和身份。调用方只在页面、主栏或身份入口变化时调用。 */
         function updatePage(root) {
-            const path = location.pathname;
-            const search = location.search;
+            const { pathname: path, search } = readXPageLocation();
             if (context?.root === root && context.path === path && context.search === search) {
                 const viewer = readViewerHandle(root);
                 if (context.viewer === viewer) return false;
@@ -249,7 +247,7 @@
             const post = identity ? readPost(article, identity) : null;
             const showAuthor = availablePost(context, article, post, reply);
             const ownPost = Boolean(post && post.handle === context.viewer);
-            const feedbackLabel = showAuthor ? readFeedbackLabel(post) : undefined;
+            const feedbackLabel = showAuthor && !data?.staleEdit ? readFeedbackLabel(post) : undefined;
             const main = article === context.main;
             const articleView = main ? ownElement(article, modules.dom.articleBodySelector) : undefined;
             const showCopy = Boolean(post && (articleView || modules.hasOrdinaryPostContent(article)));
@@ -281,9 +279,12 @@
 
         return {
             updatePage, refreshPost, removePost,
-            canTranslate: article => context?.path === location.pathname
-                && context.root.contains(article) && (!context.discussionId || context.replyCards.has(article)),
-            isCurrentPage: () => context?.path === location.pathname && context.search === location.search
+            canTranslate: (article, parentId) => context?.root.contains(article) && (!context.discussionId
+                || context.replyCards.has(article) || (article === context.main && Boolean(parentId))),
+            isCurrentPage: () => {
+                const { pathname, search } = readXPageLocation();
+                return context?.path === pathname && context.search === search;
+            }
         };
     };
 })();

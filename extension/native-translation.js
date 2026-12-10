@@ -7,7 +7,30 @@
     const controls = new WeakMap();
 
     function languageCode(language) {
-        return language?.toLowerCase().split(/[-_]/)[0];
+        const code = language?.trim().toLowerCase().split(/[-_]/)[0];
+        if (!code || code === 'und' || code === 'zxx') return;
+        return ['cmn', 'yue', 'wuu', 'nan', 'hak', 'lzh', 'zho'].includes(code) ? 'zh' : code;
+    }
+
+    /** 过滤链接、提及和标签后，用正文识别被 X 标成其他语言的中文。 */
+    function looksChinese(text, source) {
+        if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)) return false;
+        if (source === 'ja' && !/[这们没个为对过让给仅还从该觉]/u.test(text)) return false;
+        const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
+        return han >= 3 && han * 2 > (text.match(/\p{Letter}/gu)?.length ?? 0);
+    }
+
+    /** 沿用原生入口，给页面未提供翻译的外语列表帖和回复补一个入口。 */
+    function canAddControl(post, body, data, language, canTranslate) {
+        if (!body || !canTranslate(post, data?.parentId) || ownElement(post, nativeToggleSelector)) return false;
+        const source = languageCode(body.lang) ?? languageCode(data?.language);
+        const target = languageCode(language);
+        if (!source || !target || source === target) return false;
+
+        const text = body.textContent.replace(/https?:\/\/\S+|[@#][\p{Letter}\p{Number}_]+/gu, '');
+        if (!/\p{Letter}/u.test(text) || (target === 'zh' && looksChinese(text, source))) return false;
+        // X 可能省略短回复的原生入口，用户仍可按需请求 Grok 译文。
+        return data?.translatable !== false || Boolean(data.parentId);
     }
 
     function setTranslated(state, translated) {
@@ -34,7 +57,7 @@
         row.append(button, text);
         body.before(row);
 
-        const state = { id, body, row, text, button };
+        const state = { id, body, row, language, text, button };
         controls.set(post, state);
         button.addEventListener('click', async event => {
             event.preventDefault();
@@ -76,12 +99,10 @@
         refresh(post, id, data, context) {
             const body = ownElement(post, textSelector);
             const language = context?.language ?? document.documentElement.lang;
-            const source = languageCode(data?.language);
-            const eligible = id && body && context?.viewerScreenName && canTranslate(post)
-                && source && source !== 'und' && source !== 'zxx' && source !== languageCode(language)
-                && data.translatable !== false && !ownElement(post, nativeToggleSelector);
+            const eligible = id && context?.viewerScreenName && canAddControl(post, body, data, language, canTranslate);
             const previous = controls.get(post);
-            if (previous && (!eligible || previous.body !== body || previous.id !== id || !previous.row.isConnected)) remove(post);
+            if (previous && (!eligible || previous.body !== body || previous.id !== id || previous.language !== language
+                || !previous.row.isConnected)) remove(post);
             if (eligible && !controls.has(post)) addControl(post, id, body, language);
         },
         remove
