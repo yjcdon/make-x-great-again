@@ -6,7 +6,7 @@ Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它�
 
 ## 安装
 
-[0.7.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.2) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
+[0.7.3](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.3) 适配新版 X 网页。仍使用旧版网页时可安装 [0.6.1](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.1)。
 
 需要 Chrome 111 或更高版本。在 [Chrome 应用商店](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) 点击「添加至 Chrome」，再登录 X 并刷新已打开的页面。
 
