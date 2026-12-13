@@ -1,0 +1,5 @@
+.DS_Store
+
+# 保留登录账号的逐次回归记录在本地。
+/skills/mxga-regression/results/*
+!/skills/mxga-regression/results/README.md
