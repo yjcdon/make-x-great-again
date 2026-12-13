@@ -119,7 +119,7 @@
             const block = addButton(article, post, 'block', '屏蔽 @' + post.handle);
             const feedback = feedbackLabel ? addButton(article, post, 'feedback', feedbackLabel) : null;
             let copy = null;
-            if (articleView) {
+            if (showCopy && articleView) {
                 copy = modules.createArticleCopyButton(article);
             } else if (showCopy) {
                 copy = modules.createCardCopyButton(article, () => {
@@ -225,7 +225,8 @@
             const ownPost = Boolean(post && post.handle === context.viewer);
             const feedbackLabel = showAuthor && !data?.staleEdit ? readFeedbackLabel(post) : undefined;
             const articleView = main ? ownElement(article, modules.dom.articleBodySelector) : undefined;
-            const showCopy = Boolean(post && (articleView || modules.hasOrdinaryPostContent(article, data)));
+            const showCopy = Boolean(post && (articleView
+                ? modules.articleMediaReady(articleView) : modules.hasOrdinaryPostContent(article, data)));
             const show = showAuthor || showCopy;
             let entry = cards.get(article);
             if (entry && (!show || entry.id !== post.id || entry.handle !== post.handle

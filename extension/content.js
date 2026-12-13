@@ -8,6 +8,7 @@
     const links = modules.directLinks;
     const extensionUiSelector = '.mxga-action-row, .mxga-article-metadata, .mxga-card-copy-inline, .mxga-translation';
     const pendingPosts = new Set();
+    const waitingPosts = new WeakSet();
     const frameBudget = 4;
     const beforePaintBudget = 1.5;
     let actions;
@@ -27,21 +28,50 @@
         scheduleFrame();
     }
 
+    /** 文章正文独立于外层卡片加载。接管前的正文可能被整体替换。 */
+    function hydrated(post) {
+        if (!modules.reactFiber(post)) return false;
+        const body = modules.dom.ownElement(post, modules.dom.articleBodySelector);
+        return !body || Boolean(modules.reactFiber(body));
+    }
+
+    /** X 分批接管服务端卡片。同一张卡片只保留一个定时检查，被替换的节点由观察器重新发现。 */
+    function postReady(post) {
+        if (hydrated(post)) return true;
+        if (waitingPosts.has(post)) return false;
+        waitingPosts.add(post);
+        const deadline = performance.now() + 15_000;
+        function check() {
+            const connected = primary.contains(post);
+            const ready = connected && hydrated(post);
+            if (connected && !ready && performance.now() < deadline) {
+                setTimeout(check, 150);
+                return;
+            }
+            waitingPosts.delete(post);
+            if (ready) queuePost(post);
+        }
+        setTimeout(check, 150);
+        return false;
+    }
+
+    /** 等到具体帖子可交互再挂载按钮，避免第一次点击被 X 的页面初始化拦截。 */
     function refreshPosts(deadline) {
         for (const post of pendingPosts) {
             if (performance.now() >= deadline) break;
             pendingPosts.delete(post);
-            if (primary.contains(post) && post.matches(postSelector) && !post.closest(quoteSelector)) {
-                const id = readPostIdentity(post)?.id;
-                const data = id ? modules.readPostData(id) : undefined;
-                links.rememberPostLinks(data);
-                const main = actions.refreshPost(post, data);
-                translation.refresh(post, id, data, xContext);
-                if (main) modules.refreshArticleMetadata(post);
-            } else {
+            if (!primary.contains(post) || !post.matches(postSelector) || post.closest(quoteSelector)) {
                 actions.removePost(post);
                 translation.remove(post);
+                continue;
             }
+            if (!postReady(post)) continue;
+            const id = readPostIdentity(post)?.id;
+            const data = id ? modules.readPostData(id) : undefined;
+            links.rememberPostLinks(data);
+            const main = actions.refreshPost(post, data);
+            translation.refresh(post, id, data, xContext);
+            if (main) modules.refreshArticleMetadata(post);
         }
     }
 

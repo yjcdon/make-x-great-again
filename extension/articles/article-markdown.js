@@ -9,6 +9,10 @@
     const blockSelector = headingSelector + ', p, ul, ol, pre, blockquote, hr, figure, video, [data-slot="embedded-tweet-frame"]';
     const nonContentSelector = 'style, script, template, noscript, [hidden], [aria-hidden="true"]';
     const nonInlineSelector = 'button, img, svg, ul, ol, ' + nonContentSelector;
+    const videoFigure = 'figure:has(img[src^="https://pbs.twimg.com/amplify_video_thumb/"], img[src^="https://pbs.twimg.com/ext_tw_video_thumb/"])';
+
+    /** 播放器挂载前，X 可能只给出视频缩略图。等每段视频可导出再允许复制。 */
+    modules.articleMediaReady = body => Array.from(body.querySelectorAll(videoFigure)).every(readArticleVideo);
 
     function wrapInline(text, format) {
         const content = text.trim();
