@@ -1,0 +1,4 @@
+/* 只收起侧栏订阅卡及边框，保留导航里的 Premium 和其他推荐。 */
+main div:has(> aside[aria-label*="Premium" i]:only-child a[href^="/i/premium_sign_up"]) {
+    display: none !important;
+}
