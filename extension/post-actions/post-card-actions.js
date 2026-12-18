@@ -43,26 +43,10 @@
             return current?.id === post.id && current.handle === post.handle && current.more === post.more;
         }
 
-        function hasAncestor(id, ancestorId) {
-            const seen = new Set([id]);
-            for (let parent = modules.readPostParentId(id); parent && !seen.has(parent);
-                parent = modules.readPostParentId(parent)) {
-                if (parent === ancestorId) return true;
-                seen.add(parent);
-            }
-            return false;
-        }
-
-        /** 讨论串包括当前打开的帖子、沿途的上游帖及其下游回复。 */
-        function isDiscussionPost(discussionId, id) {
-            return Boolean(discussionId && id && (discussionId === id
-                || hasAncestor(discussionId, id) || hasAncestor(id, discussionId)));
-        }
-
-        /** 渲染和点击共用页面范围和作者判断。 */
-        function availablePost(page, post, inDiscussion) {
+        /** 详情页的“发现更多”和回复共用列表操作，点击时仍核对当前卡片的作者。 */
+        function availablePost(page, post) {
             return Boolean(post?.more && page?.viewer && post.handle !== page.viewer
-                && (page.timeline || (inDiscussion ?? isDiscussionPost(page.discussionId, post.id))));
+                && (page.timeline || page.discussionId));
         }
 
         async function activate(article, post, action, button, event) {
@@ -208,20 +192,19 @@
             cards.delete(article);
         }
 
-        /** 更新当前卡片，详情页按回复关系保留讨论串中的作者和翻译操作。 */
+        /** 详情页只对独立主帖沿用原生翻译，回复和推荐帖按列表规则处理。 */
         function refreshPost(article, data) {
             const { discussionId } = context;
             const identity = readPostIdentity(article);
             const main = Boolean(discussionId && identity?.id === discussionId);
-            const inDiscussion = isDiscussionPost(discussionId, identity?.id);
-            if (inDiscussion && (!main || data?.parentId)) {
+            if (discussionId && identity && (!main || data?.parentId)) {
                 context.translatableCards.add(article);
             } else {
                 context.translatableCards.delete(article);
             }
 
             const post = identity ? readPost(article, identity) : null;
-            const showAuthor = availablePost(context, post, inDiscussion);
+            const showAuthor = availablePost(context, post);
             const ownPost = Boolean(post && post.handle === context.viewer);
             const feedbackLabel = showAuthor && !data?.staleEdit ? readFeedbackLabel(post) : undefined;
             const articleView = main ? ownElement(article, modules.dom.articleBodySelector) : undefined;

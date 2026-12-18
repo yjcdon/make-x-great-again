@@ -37,7 +37,7 @@ function compare(scene, state) {
         if (card.article && card.id === main && card.metadata !== 1) failures.push(tag + ' 文章信息行异常');
         if (card.own && (card.block || card.follow || card.counts)) failures.push(tag + ' 本人出现作者操作');
         // 详情中可能混排推荐帖，仅对明确属于讨论串的帖子要求作者操作。
-        const expected = card.more && !card.own && (!main || card.id === main || card.id === scene.required);
+        const expected = card.more && !card.own;
         if (expected) metrics.author++;
         if ((expected || card.block) && (card.block !== 1 || !card.target)) failures.push(tag + ' 屏蔽缺失、重复或目标错误');
         if (expected && (!card.follow || !card.counts)) gaps.push(tag + ' 需核对原生关注状态或人数');

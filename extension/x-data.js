@@ -69,9 +69,6 @@
         return linked(tweet?.reply_to_results)?.rest_id;
     }
 
-    /** 沿 X 已加载的回复关系查找父帖，跳过正文和媒体数据。 */
-    modules.readPostParentId = id => readParentId(readTweet(id));
-
     function readAuthor(tweet) {
         const user = linked(linked(linked(tweet?.core)?.user_results)?.result);
         if (user?.__typename !== 'User') return;

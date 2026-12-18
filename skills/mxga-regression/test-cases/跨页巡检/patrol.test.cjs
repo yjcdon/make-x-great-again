@@ -148,3 +148,13 @@ test('文章和媒体网格必须有对应原生内容，普通卡片不能代�
     const media = pages.find(s => s.name === '媒体搜索');
     assert.equal(compare(media, { ...ready, path: media.path, cards: [], tiles: 0 }).status, '未验证');
 });
+
+
+test('详情页“发现更多”中的他人推荐帖只有复制按钮时应报错', () => {
+    const detail = { name: '发现更多', kind: 'detail', path: '/author/status/1' };
+    const post = { ...other, id: '2' };
+    const check = card => compare(detail, { ...ready, path: detail.path, cards: [other, card] });
+    assert.equal(check(post).status, '通过');
+    assert.equal(check({ ...post, block: 0, follow: 0, counts: 0 }).status, '失败');
+    assert.equal(check({ ...post, target: false }).status, '失败');
+});
