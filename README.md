@@ -1,10 +1,12 @@
 # <img src="extension/icons/mxga-128.png" width="32" height="32" alt=""> Make X Great Again
 
-Make X Great Again（MXGA）是一款面向 X（Twitter）网页版的 Chrome 扩展。在时间线和评论区使用 Grok 翻译，复制帖子全文与文章 Markdown，跳过 `t.co` 直开外链。也可以直接在帖子旁关注、取关或屏蔽作者。
+Make X Great Again（MXGA）是一款面向 X（Twitter）网页版的 Chrome 扩展。默认过滤广告，在时间线和评论区使用 Grok 翻译，复制帖子全文与文章 Markdown，跳过 `t.co` 直开外链。也可以直接在帖子旁关注、取关或屏蔽作者。
 
-[从 Chrome 应用商店安装](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) · [从 GitHub 下载 ZIP](https://github.com/yjcdon/make-x-great-again/releases/latest) · [更新日志](CHANGELOG.md)
+[从 Chrome 应用商店安装](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) · [从 GitHub 下载 ZIP](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2) · [更新日志](CHANGELOG.md)
 
 ## 安装
+
+新版 X 网页使用 [0.7.4](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.4)，旧版 X 网页使用 [0.6.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2)。按当前网页版本选择一个安装包，切换时先停用之前的版本。
 
 需要 Chrome 111 或以上版本。
 
@@ -12,12 +14,16 @@ Make X Great Again（MXGA）是一款面向 X（Twitter）网页版的 Chrome �
 
 ### 手动安装 GitHub 版本
 
-1. 在 [GitHub Release](https://github.com/yjcdon/make-x-great-again/releases/latest) 的 **Assets** 中下载 `make-x-great-again-v*.zip` 并解压。
+1. 在 [GitHub Release](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2) 的 **Assets** 中下载 `make-x-great-again-v*.zip` 并解压。
 2. 打开 `chrome://extensions`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。
 4. 登录 `x.com`，刷新已打开的 X 网页。
 
 从源码安装时，在第 3 步选择仓库里的 [`extension/`](extension/) 文件夹。
+
+## 广告过滤
+
+0.6.2 适用于旧版 X 网页。扩展默认关闭时间线请求中的推广选项，在显示前移除首页、搜索结果和回复中随普通帖子一起返回的推广条目，拦截独立的广告测量请求，并收起右侧的 Premium 订阅卡。普通帖子、引用、直播空间和导航里的 Premium 入口保留。
 
 ## Grok 翻译
 

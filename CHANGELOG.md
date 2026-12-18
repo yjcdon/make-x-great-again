@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.6.2 · 2026-12-18
+
+- 旧版 X 网页默认过滤时间线推广、拦截广告测量请求，收起侧栏 Premium 订阅卡。
+
+[下载 0.6.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2)
+
 ## 0.6.1 · 2026-11-27
 
 - 安装包采用红色 X、白色 M、G、A 图标，与 Chrome 应用商店和 GitHub 首页的图标一致。
