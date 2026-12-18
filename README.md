@@ -2,17 +2,17 @@
 
 Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它默认过滤广告，为时间线和评论区补上 Grok 翻译入口，支持复制帖子全文、将 X 文章复制为 Markdown、直开外链，以及在帖子旁管理关注和屏蔽。
 
-[从 Chrome 应用商店安装](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) · [从 GitHub 下载 ZIP](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.4) · [更新日志](CHANGELOG.md) · [版本复盘](docs/versions/README.md)
+[从 Chrome 应用商店安装](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) · [从 GitHub 下载 ZIP](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.5) · [更新日志](CHANGELOG.md) · [版本复盘](docs/versions/README.md)
 
 ## 安装
 
-新版 X 网页使用 [0.7.4](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.4)，旧版 X 网页使用 [0.6.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2)。按当前网页版本选择一个安装包，切换时先停用之前的版本。
+新版 X 网页使用 [0.7.5](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.5)，旧版 X 网页使用 [0.6.2](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.6.2)。按当前网页版本选择一个安装包，切换时先停用之前的版本。
 
 需要 Chrome 111 或更高版本。在 [Chrome 应用商店](https://chromewebstore.google.com/detail/make-x-great-again/hhnjogcifjdjdpjkhfkbhiechbhecpdl) 点击「添加至 Chrome」，再登录 X 并刷新已打开的页面。
 
 ### 手动安装 GitHub 版本
 
-1. 在 [GitHub Release](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.4) 的 **Assets** 中下载 `make-x-great-again-v*.zip` 并解压。
+1. 在 [GitHub Release](https://github.com/yjcdon/make-x-great-again/releases/tag/v0.7.5) 的 **Assets** 中下载 `make-x-great-again-v*.zip` 并解压。
 2. 打开 `chrome://extensions`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。
 4. 登录 `x.com`，刷新已打开的 X 网页。
@@ -21,7 +21,7 @@ Make X Great Again（MXGA）是 X（Twitter）网页版的 Chrome 扩展。它�
 
 ## 广告过滤
 
-0.7.4 默认过滤新版 X 首页、搜索和讨论串里的推广，收起侧栏的 Premium 订阅卡。普通帖子、引用和导航里的 Premium 入口保留。
+0.7.5 默认过滤新版 X 首页、搜索和讨论串里的推广，收起侧栏的 Premium 订阅卡。普通帖子、引用和导航里的 Premium 入口保留。
 
 推广与普通帖子共用请求。扩展在页面读取时间线前移除推广，减少后续广告图片和视频请求。直接打开搜索或帖子时，X 可能把广告放进首屏 HTML，浏览器可能提前加载其中的图片或视频封面。
 
@@ -48,7 +48,7 @@ X 已提供完整网址时，可以直接打开正文、个人简介、相关用
 
 ## 作者信息和关注
 
-在主页、搜索、个人资料、书签、社群和帖子详情等页面，作者名下显示正在关注和关注者人数，可以直接关注或取关。推荐社群、社群探索和社群详情中的帖子都支持作者快捷操作。单独打开回复时，讨论串上游帖子也可使用作者快捷操作。自己的普通帖在 Grok 旁显示复制图标。
+在主页、搜索、个人资料、书签、社群和帖子详情等页面，作者名下显示正在关注和关注者人数，可以直接关注或取关。推荐社群、社群探索和社群详情中的帖子都支持作者快捷操作。详情页的上游帖子、回复和「发现更多」推荐帖也支持作者快捷操作。自己的普通帖在 Grok 旁显示复制图标。
 
 ![作者信息和关注功能图，展示关注、取关按钮和两种关注人数](docs/screenshots/04-author-actions.jpg)
 
