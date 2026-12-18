@@ -159,13 +159,13 @@
         if (!document.documentElement?.hasAttribute('data-app-version')) return;
         actions = modules.createPostActions(queuePost);
         translation = modules.createNativeTranslation(actions);
-        modules.observeXRequests(queuePage);
         window.addEventListener('click', links.openLink, true);
         window.addEventListener('auxclick', links.openLink, true);
         if (document.body) start();
         else document.addEventListener('DOMContentLoaded', start, { once: true });
     }
 
+    modules.observeXRequests(queuePage);
     if (document.documentElement?.hasAttribute('data-app-version')) initialize();
     else document.addEventListener('DOMContentLoaded', initialize, { once: true });
 })();

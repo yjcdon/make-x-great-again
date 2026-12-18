@@ -1,0 +1,6 @@
+/* 先收起服务端首屏中的广告。带投放点击标识的外链广告没有帖子时间链接。 */
+li[data-index] [data-href*="/status/"]:has(> article a[id$="-promoted"]),
+li[data-index] [data-href*="/status/"]:not(:has(a[id$="-time"])):has(> article [id$="-attachments"] a:is([href*="?twclid="], [href*="&twclid="])),
+aside section:has(> div > a[data-slot="xds-button"][href^="/i/premium_sign_up"]) {
+    display: none !important;
+}

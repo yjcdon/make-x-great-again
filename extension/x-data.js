@@ -124,7 +124,7 @@
         };
     };
 
-    /** 关注操作由 X 提交。响应完成后重新读取 Relay 中的关注状态。 */
+    /** 首次请求即处理时间线。关注操作完成后重新读取 Relay 中的关注状态。 */
     modules.observeXRequests = onRelationship => {
         const nativeFetch = window.fetch;
         window.fetch = function (input, options) {
@@ -152,6 +152,7 @@
                         'x-twitter-active-user': headers.get('x-twitter-active-user') ?? 'yes'
                     };
                 }
+                if (modules.isTimelineRequest(target.pathname)) return result.then(modules.filterTimelineResponse);
             }
             if (friendshipPath.test(target.pathname) && (options?.method ?? request?.method)?.toUpperCase() === 'POST') {
                 void result.then(() => onRelationship(), () => onRelationship());
